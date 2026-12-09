@@ -1,11 +1,874 @@
 <!DOCTYPE html>
-<html dir="rtl" lang="ar">
-  <head>
-        <meta charset="UTF-8"> 
-    <title> تطبيق تكسي </title>    
-  </head>
-  <body>
-  <h1>مرحبا بك</h1>
-  <p>أهلا وسهلا</p>
-  </body>  
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مدينة الألغاز السحرية — PUZZLE CITY KIDS 3D</title>
+<style>
+:root{--ac:#fb8500;--ac2:#ffb703;--bg:rgba(12,16,22,.75);--radius:20px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#9fd3f0;color:#fff;font-family:"Segoe UI",Tahoma,Arial,sans-serif}
+canvas{display:block;touch-action:none}
+.hidden{display:none!important}
+
+/* ============ MENU ============ */
+#main-menu{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+  background:linear-gradient(160deg,#6ec1e4 0%,#b2e0f7 45%,#ffd6a5 100%);padding:22px;overflow-y:auto}
+#main-menu .title{font-size:40px;font-weight:900;color:#fff;text-shadow:0 4px 0 var(--ac),0 6px 14px rgba(0,0,0,.35);letter-spacing:1px;text-align:center;margin:0}
+#main-menu .subtitle{font-size:14px;color:#fff;font-weight:800;margin:0 0 18px;letter-spacing:4px;text-shadow:0 2px 4px rgba(0,0,0,.3)}
+.menu-btn{background:#fff;color:#333;border:0;border-radius:var(--radius);padding:16px 30px;font-size:20px;font-weight:900;
+  min-width:290px;min-height:64px;font-family:inherit;cursor:pointer;box-shadow:0 6px 0 rgba(0,0,0,.15),0 8px 20px rgba(0,0,0,.15);
+  transition:transform .08s,box-shadow .08s;display:flex;align-items:center;justify-content:center;gap:10px}
+.menu-btn:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.15),0 4px 10px rgba(0,0,0,.15)}
+.menu-btn.primary{background:linear-gradient(135deg,var(--ac2),var(--ac));color:#fff}
+
+/* ============ HUD ============ */
+#hud{position:fixed;inset:0;pointer-events:none;display:none}
+body.playing #hud{display:block}
+#hud-top{position:absolute;top:calc(8px + env(safe-area-inset-top,0px));right:10px;left:10px;
+  display:flex;justify-content:space-between;align-items:center;gap:8px}
+.hud-btn{pointer-events:auto;background:var(--bg);border:0;color:#fff;padding:10px 16px;border-radius:14px;
+  font-family:inherit;font-size:16px;font-weight:800;min-height:48px;cursor:pointer;border:2px solid rgba(255,255,255,.25)}
+.hud-btn:active{background:var(--ac)}
+.stars-chip{background:var(--bg);padding:10px 16px;border-radius:14px;font-weight:900;font-size:18px;border:2px solid rgba(255,255,255,.25)}
+.stars-chip span{color:#ffd60a}
+#mmw{position:absolute;top:calc(70px + env(safe-area-inset-top,0px));left:10px;width:110px;height:110px;border-radius:50%;
+  border:3px solid rgba(255,255,255,.9);overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.55);background:#2f5d3a;pointer-events:none}
+#mmw canvas{width:100%;height:100%}
+#joy{position:absolute;pointer-events:auto;left:20px;bottom:calc(24px + env(safe-area-inset-bottom,0px));width:130px;height:130px;
+  border-radius:50%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.7);touch-action:none}
+#knob{position:absolute;left:40px;top:40px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.9);
+  pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+#jump{position:absolute;right:24px;bottom:calc(50px + env(safe-area-inset-bottom,0px));width:96px;height:96px;
+  border-radius:50%;border:3px solid rgba(255,255,255,.85);background:rgba(20,26,34,.6);color:#fff;font-size:40px;
+  pointer-events:auto;touch-action:none;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center}
+#jump:active{background:var(--ac)}
+
+/* ============ PLAY PROMPT ============ */
+#play-prompt{position:fixed;left:50%;bottom:calc(200px + env(safe-area-inset-bottom,0px));
+  transform:translateX(-50%) scale(.6);opacity:0;pointer-events:none;
+  background:linear-gradient(135deg,var(--ac2),var(--ac));color:#fff;border:4px solid #fff;border-radius:24px;
+  padding:16px 36px;font-size:22px;font-weight:900;font-family:inherit;
+  box-shadow:0 10px 28px rgba(0,0,0,.4);transition:transform .22s cubic-bezier(.34,1.56,.64,1),opacity .18s;z-index:5;cursor:pointer}
+#play-prompt.show{transform:translateX(-50%) scale(1);opacity:1;pointer-events:auto}
+#play-prompt:active{transform:translateX(-50%) scale(.95)}
+
+/* ============ MODAL ============ */
+#modal-layer{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;
+  background:rgba(0,0,0,.65);padding:18px}
+#modal-layer.show{display:flex}
+.modal{background:#fff;color:#333;border-radius:24px;padding:22px;max-width:min(500px,90vw);max-height:85vh;overflow-y:auto;
+  box-shadow:0 20px 60px rgba(0,0,0,.5);animation:popIn .25s cubic-bezier(.34,1.56,.64,1);width:100%}
+@keyframes popIn{from{transform:scale(.85);opacity:0}to{transform:scale(1);opacity:1}}
+.modal h2{margin:0 0 14px;font-size:24px;text-align:center;color:var(--ac)}
+.modal p{font-size:16px;line-height:1.7;color:#555;margin:8px 0}
+.modal-close{background:#eef1f4;border:0;padding:14px 24px;border-radius:14px;font-size:17px;font-weight:800;
+  margin-top:14px;cursor:pointer;font-family:inherit;width:100%;min-height:56px;color:#333}
+.modal-close:active{background:#dde2e7}
+.building-row{display:flex;align-items:center;gap:12px;padding:12px;border-radius:12px;background:#f7f9fb;margin:6px 0}
+.building-icon{font-size:28px;width:40px;text-align:center}
+.building-info{flex:1;min-width:0}
+.building-name{font-weight:800;font-size:15px;color:#333;margin-bottom:6px}
+.progress-bar{height:10px;background:#e2e8f0;border-radius:6px;overflow:hidden}
+.progress-fill{height:100%;background:linear-gradient(90deg,var(--ac2),var(--ac));transition:width .3s}
+.building-percent{font-weight:900;color:var(--ac);font-size:15px;min-width:44px;text-align:center}
+.setting-row{display:flex;align-items:center;justify-content:space-between;padding:14px 4px;border-bottom:1px solid #eef1f4}
+.setting-row:last-child{border-bottom:0}
+.setting-row label{font-weight:700;font-size:16px;color:#333}
+.switch{width:56px;height:30px;background:#ccc;border-radius:15px;position:relative;cursor:pointer;transition:background .2s;border:0;font-family:inherit}
+.switch.on{background:var(--ac)}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .2s}
+.switch.on::after{left:29px}
+.danger-btn{background:#ffe0e0;color:#c0392b;border:0;padding:12px 20px;border-radius:12px;font-weight:800;font-size:15px;font-family:inherit;cursor:pointer}
+.puzzle-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.puzzle-card{background:#f7f9fb;border-radius:12px;padding:14px 10px;text-align:center}
+.puzzle-card .icon{font-size:32px;display:block;margin-bottom:6px}
+.puzzle-card .name{font-weight:800;font-size:14px;color:#333}
+.puzzle-card .sub{font-size:12px;color:#888;margin-top:4px}
+</style>
+</head>
+<body>
+
+<!-- ======== MAIN MENU ======== -->
+<div id="main-menu">
+  <h1 class="title">مدينة الألغاز</h1>
+  <div class="subtitle">PUZZLE CITY KIDS</div>
+  <button class="menu-btn primary" id="btn-play">🎮 العب الآن</button>
+  <button class="menu-btn" id="btn-levels">🗺️ المراحل</button>
+  <button class="menu-btn" id="btn-puzzles">🧩 الألغاز</button>
+  <button class="menu-btn" id="btn-shop">🛒 المتجر</button>
+  <button class="menu-btn" id="btn-achievements">🏆 إنجازاتي</button>
+  <button class="menu-btn" id="btn-settings">⚙️ الإعدادات</button>
+  <button class="menu-btn" id="btn-sound">🔊 الصوت</button>
+</div>
+
+<!-- ======== HUD ======== -->
+<div id="hud">
+  <div id="hud-top">
+    <button class="hud-btn" id="btn-back">← القائمة</button>
+    <div class="stars-chip">⭐ <span id="hud-stars">0</span></div>
+    <button class="hud-btn" id="btn-sound-hud">🔊</button>
+  </div>
+  <div id="mmw"><canvas id="mm" width="248" height="248"></canvas></div>
+  <div id="joy"><div id="knob"></div></div>
+  <button class="btn" id="jump">⬆️</button>
+</div>
+
+<!-- ======== PLAY PROMPT (proximity) ======== -->
+<button id="play-prompt">العب الآن</button>
+
+<!-- ======== MODAL ======== -->
+<div id="modal-layer"><div class="modal" id="modal-content"></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* =====================================================================
+ *  PART 0 — FOUNDATION (on existing CITY STRIKE file)
+ *  Removes: weapons, bullets, health, ammo, combat, explosions
+ *  Adds:    EventBus, Storage, Save, Audio(TTS), Screens, Modals
+ *  Keeps:   City, Character, Camera, Joystick, Minimap, Cars(as scenery)
+ * ===================================================================== */
+
+/* -------- 1) EventBus -------- */
+const EventBus = {
+  _h: {},
+  on(ev, fn) { (this._h[ev] = this._h[ev] || []).push(fn); },
+  emit(ev, data) { (this._h[ev] || []).forEach(fn => { try { fn(data); } catch(e){ console.error(e); } }); }
+};
+
+/* -------- 2) Storage -------- */
+const SAVE_KEY = 'puzzlecity.save.v1';
+const Storage = {
+  save(obj) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(obj)); } catch(e){} },
+  load()    { try { return JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch(e){ return null; } },
+  clear()   { try { localStorage.removeItem(SAVE_KEY); } catch(e){} }
+};
+
+/* -------- 3) Save / Progress -------- */
+const Save = {
+  data: null,
+  defaults() {
+    const b = {};
+    ['school','hospital','park','mosque','market','clock-tower','library','farm','playground','puzzle-center']
+      .forEach(id => b[id] = { completed: [], unlocked: [0] });
+    return { stars: 0, buildings: b, settings: { sound: true }, unlockedItems: [] };
+  },
+  init() {
+    const s = Storage.load();
+    this.data = s || this.defaults();
+    // إصلاح أي مفاتيح ناقصة
+    const def = this.defaults();
+    Object.keys(def.buildings).forEach(id => { if (!this.data.buildings[id]) this.data.buildings[id] = def.buildings[id]; });
+    if (typeof this.data.stars !== 'number') this.data.stars = 0;
+    if (!this.data.settings) this.data.settings = { sound: true };
+  },
+  persist() { Storage.save(this.data); }
+};
+const Progress = {
+  getStars() { return Save.data.stars; },
+  addStars(n) { Save.data.stars += n; Save.persist(); EventBus.emit('stars:changed', Save.data.stars); },
+  getBuildingPercent(id) {
+    const b = Save.data.buildings[id]; if (!b) return 0;
+    const total = 3; // 3 مستويات مؤقتاً
+    return Math.min(100, Math.round((b.completed.length / total) * 100));
+  },
+  completeLevel(id, levelIdx) {
+    const b = Save.data.buildings[id]; if (!b) return;
+    if (!b.completed.includes(levelIdx)) b.completed.push(levelIdx);
+    const next = levelIdx + 1;
+    if (next < 3 && !b.unlocked.includes(next)) b.unlocked.push(next);
+    Save.persist();
+  },
+  reset() { Save.data = Save.defaults(); Save.persist(); }
+};
+
+/* -------- 4) Audio (WebAudio + Arabic TTS) -------- */
+const Audio = {
+  ctx: null,
+  get enabled() { return Save.data.settings.sound; },
+  init() {
+    if (!this.ctx) { try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){} }
+    return this.ctx;
+  },
+  beep(freq, dur, type='sine', vol=0.12) {
+    if (!this.enabled) return;
+    const c = this.init(); if (!c) return;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + dur);
+    o.connect(g); g.connect(c.destination);
+    o.start(); o.stop(c.currentTime + dur);
+  },
+  click() { this.beep(620, 0.08, 'sine', 0.1); },
+  success() { this.beep(523,0.1); setTimeout(()=>this.beep(659,0.1),100); setTimeout(()=>this.beep(784,0.2),200); },
+  error() { this.beep(220, 0.15, 'sawtooth', 0.08); },
+  speak(text) {
+    if (!this.enabled || !window.speechSynthesis) return;
+    try { window.speechSynthesis.cancel(); } catch(e){}
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'ar-SA'; u.rate = 0.88; u.pitch = 1.05;
+    try { window.speechSynthesis.speak(u); } catch(e){}
+  },
+  toggle() {
+    Save.data.settings.sound = !Save.data.settings.sound;
+    Save.persist();
+    updateSoundButtons();
+    if (this.enabled) this.click();
+    EventBus.emit('sound:changed', this.enabled);
+  }
+};
+function updateSoundButtons() {
+  const icon = Save.data.settings.sound ? '🔊' : '🔇';
+  const b1 = document.getElementById('btn-sound');
+  const b2 = document.getElementById('btn-sound-hud');
+  if (b1) b1.textContent = icon + ' الصوت';
+  if (b2) b2.textContent = icon;
+}
+
+/* =====================================================================
+ *  THREE.JS SCENE
+ * ===================================================================== */
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9fd3f0);
+scene.fog = new THREE.Fog(0x9fd3f0, 60, 140);
+const camera = new THREE.PerspectiveCamera(55, innerWidth/innerHeight, 0.1, 300);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x6b8f5a, 0.85));
+const sun = new THREE.DirectionalLight(0xfff2d0, 0.85);
+sun.position.set(30, 50, 20); sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left:-45, right:45, top:45, bottom:-45, near:1, far:150 });
+scene.add(sun);
+
+/* materials + helpers */
+const M = (c, o={}) => new THREE.MeshStandardMaterial(Object.assign({ color:c, roughness:.8 }, o));
+function box(w,h,d,mat,x,y,z,parent) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat);
+  m.position.set(x,y,z); m.castShadow = m.receiveShadow = true;
+  (parent || scene).add(m); return m;
+}
+function windows(g,w,h,d,rows,cols,y0) {
+  const wm = M(0xcfeaff, { emissive:0x2a4a66, roughness:.2, metalness:.3 });
+  for (let r=0;r<rows;r++) for (let c=0;c<cols;c++) {
+    const x = -w/2 + (c+.5)*w/cols, y = y0 + (r+.5)*(h/rows);
+    [[x,y,d/2+.02,0],[x,y,-d/2-.02,0]].forEach(p => {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(w/cols*.55, h/rows*.5), wm);
+      m.position.set(p[0], p[1], p[2]);
+      if (p[2] < 0) m.rotation.y = Math.PI;
+      g.add(m);
+    });
+  }
+}
+
+/* -------- ground & roads -------- */
+box(100, 0.4, 100, M(0x7fb069), 0, -0.2, 0);
+const roadMat = M(0x3a3f47);
+box(100, 0.1, 7, roadMat, 0, 0.02, 0);
+box(7, 0.1, 100, roadMat, 0, 0.03, 0);
+const lineMat = M(0xf5e663);
+for (let i=-48;i<50;i+=6) {
+  box(3, 0.05, 0.35, lineMat, i, 0.1, 0);
+  box(0.35, 0.05, 3, lineMat, 0, 0.11, i);
+}
+
+/* =====================================================================
+ *  CITY — 10 interactive buildings + scenery
+ * ===================================================================== */
+const buildings = [];
+function make(id, name, emoji, x, z, build, interactive=true) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.userData = { id, name, emoji, interactive };
+  build(g);
+  scene.add(g);
+  buildings.push(g);
+  return g;
+}
+
+/* ---- interactive buildings (10) ---- */
+
+// 1) المدرسة
+make('school', 'المدرسة', '📚', -22, 22, g => {
+  box(12, 5, 5, M(0xf2c14e), 0, 2.5, 0, g); windows(g, 12, 4, 5, 2, 6, .5);
+  box(2.5, 7, 2.5, M(0xe07a5f), 0, 3.5, -2.8, g);
+  box(12.5, .5, 5.5, M(0x9c3d2e), 0, 5.2, 0, g);
+  const f = new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,5), M(0xcccccc)); f.position.set(7.5, 2.5, 2); g.add(f);
+  box(1.4, .8, .05, M(0x2a9d8f), 8.2, 4.6, 2, g);
+});
+
+// 2) المستشفى
+make('hospital', 'المستشفى', '🏥', 9, -22, g => {
+  box(10, 9, 7, M(0xf4f4f4), 0, 4.5, 0, g); windows(g, 10, 8, 7, 3, 5, 1);
+  box(3, .4, 1, M(0xd62828), 0, 10, 3.6, g);
+  box(1, .4, 3, M(0xd62828), 0, 10, 3.6, g);
+  box(.9, 3, .3, M(0xd62828), 0, 7.5, 3.7, g);
+  box(3, .9, .3, M(0xd62828), 0, 7.5, 3.7, g);
+});
+
+// 3) المسجد
+make('mosque', 'المسجد', '🕌', 22, -22, g => {
+  box(9, 5, 9, M(0xf1e8d0), 0, 2.5, 0, g);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(3, 24, 16, 0, Math.PI*2, 0, Math.PI/2), M(0x2a9d8f, { metalness:.3 }));
+  dome.position.y = 5; dome.castShadow = true; g.add(dome);
+  [[-4.8,-4.8],[4.8,4.8]].forEach(p => {
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(.5,.6,12,12), M(0xf1e8d0));
+    t.position.set(p[0], 6, p[1]); t.castShadow = true; g.add(t);
+    const c = new THREE.Mesh(new THREE.ConeGeometry(.7,2,12), M(0x2a9d8f));
+    c.position.set(p[0], 13, p[1]); g.add(c);
+  });
+});
+
+// 4) برج الساعة
+make('clock-tower', 'برج الساعة', '🕰️', 8, 22, g => {
+  box(4, 16, 4, M(0xc9ada7), 0, 8, 0, g);
+  box(5, 4, 5, M(0xc9ada7), 0, 18, 0, g);
+  const cm = M(0xffffff);
+  [[0,18,2.55,0],[0,18,-2.55,Math.PI]].forEach(p => {
+    const c = new THREE.Mesh(new THREE.CircleGeometry(1.5, 24), cm);
+    c.position.set(p[0], p[1], p[2]); c.rotation.y = p[3]; g.add(c);
+    const h = new THREE.Mesh(new THREE.PlaneGeometry(.15,1.1), M(0x111111));
+    h.position.set(p[0], p[1]+.5, p[2] + (p[2]>0?.02:-.02)); h.rotation.y = p[3]; g.add(h);
+  });
+  const r = new THREE.Mesh(new THREE.ConeGeometry(3.8,4,4), M(0x6a4c93));
+  r.position.y = 22; r.rotation.y = Math.PI/4; r.castShadow = true; g.add(r);
+});
+
+// 5) السوق (كان: mall)
+make('market', 'السوق', '🛒', -8, 22, g => {
+  box(12, 6, 9, M(0xb5838d), 0, 3, 0, g);
+  box(12.2, 1, 9.2, M(0x6d6875), 0, 6.5, 0, g);
+  box(5, 3.5, .4, M(0x1d3557, { emissive:0x0a1a33 }), 0, 2, 4.6, g);
+  box(8, .3, 2, M(0xffffff), 0, 4.2, 5.2, g);
+});
+
+// 6) الحديقة (كان: البلدية والحديقة)
+make('park', 'الحديقة', '🌳', 36, 0, g => {
+  box(9, 7, 6, M(0xe5e5e5), 0, 3.5, -3, g);
+  for (let i=-3;i<=3;i+=2) box(.6, 7, .6, M(0xffffff), i, 3.5, .4, g);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(7,2.5,3), M(0x8d99ae));
+  roof.position.set(0, 8.2, -3); roof.rotation.y = Math.PI/2; roof.scale.z = .8; g.add(roof);
+  for (let i=0;i<3;i++) {
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(.25,.3,2), M(0x7f5539));
+    t.position.set(-4+i*4, 1, 5); g.add(t);
+    const l = new THREE.Mesh(new THREE.SphereGeometry(1.5,12,10), M(0x2d6a4f));
+    l.position.set(-4+i*4, 3.2, 5); l.castShadow = true; g.add(l);
+  }
+});
+
+// 7) المكتبة
+make('library', 'المكتبة', '📖', -36, 22, g => {
+  box(8, 6, 6, M(0x8d6e63), 0, 3, 0, g);
+  box(8.5, 1, 6.5, M(0x5d4037), 0, 6.5, 0, g);
+  box(1, 1.5, .2, M(0xe74c3c), -2, 4.5, 3.1, g);
+  box(1, 1.5, .2, M(0x3498db),  0, 4.5, 3.1, g);
+  box(1, 1.5, .2, M(0xf1c40f),  2, 4.5, 3.1, g);
+  box(1.5, 2.5, .2, M(0x3e2723), 0, 1.25, 3.1, g);
+});
+
+// 8) المزرعة
+make('farm', 'المزرعة', '🚜', 36, 22, g => {
+  box(6, 4, 5, M(0xc0392b), 0, 2, 0, g);
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(5, 2.5, 4), M(0x7b241c));
+  roof.position.y = 5.25; roof.rotation.y = Math.PI/4; g.add(roof);
+  for (let i=-3;i<=3;i++) box(.15, 1, .15, M(0x8d6e63), i, .5, 3, g);
+  box(1.2, 1.8, .2, M(0x5d4037), 0, .9, 2.6, g);
+});
+
+// 9) حديقة الألعاب
+make('playground', 'حديقة الألعاب', '🎠', -36, -22, g => {
+  box(2, .3, 3, M(0xffb703), 0, 1.5, 0, g);
+  box(1, 2, 1, M(0xe63946), -1.5, 1, 1.5, g);
+  box(.15, 3, .15, M(0x666666), 3, 1.5, -1, g);
+  box(.15, 3, .15, M(0x666666), 5, 1.5, -1, g);
+  box(2.5, .15, .15, M(0x666666), 4, 3, -1, g);
+  box(.8, .1, .4, M(0xffd60a), 4, 1.2, -1, g);
+});
+
+// 10) مركز الألغاز
+make('puzzle-center', 'مركز الألغاز', '🧩', 36, -22, g => {
+  box(8, 7, 8, M(0x9b5de5), 0, 3.5, 0, g);
+  box(1.5, 1.5, .2, M(0xfee440), -2, 5, 4.1, g);
+  box(1.5, 1.5, .2, M(0xf15bb5),  0, 5, 4.1, g);
+  box(1.5, 1.5, .2, M(0x00bbf9),  2, 5, 4.1, g);
+  box(2, 3, .2, M(0x333333), 0, 1.5, 4.1, g);
+});
+
+/* ---- scenery (non-interactive) ---- */
+make('tower', null, null, -22, -22, g => {
+  box(6, 26, 6, M(0x4a90b8, { metalness:.5, roughness:.15 }), 0, 13, 0, g);
+  windows(g, 6, 24, 6, 8, 3, 1);
+  box(2, 3, 2, M(0x888888), 0, 27.5, 0, g);
+}, false);
+
+make('residential', null, null, -9, -22, g => {
+  box(8, 12, 6, M(0xd9a273), 0, 6, 0, g); windows(g, 8, 11, 6, 4, 4, 1);
+  box(8.6, .6, 6.6, M(0x8a4b2d), 0, 12.3, 0, g);
+}, false);
+
+make('hotel', null, null, 22, 22, g => {
+  box(7, 18, 7, M(0x264653), 0, 9, 0, g); windows(g, 7, 17, 7, 7, 3, 1);
+  box(9, 3, 9, M(0xe9c46a), 0, 1.5, 0, g);
+  box(3, .4, 3, M(0xffffff), 0, 18.2, 0, g);
+}, false);
+
+make('gas', null, null, -36, 0, g => {
+  box(6, 3, 4, M(0xe63946), 0, 1.5, -3, g);
+  box(6.4, .4, 4.4, M(0xffffff), 0, 3.2, -3, g);
+  box(9, .5, 6, M(0xf1faee), 0, 5, 2, g);
+  [[-3.5,0],[3.5,0]].forEach(p => box(.4, 5, .4, M(0x999999), p[0], 2.5, 2, g));
+  box(1, 2, .8, M(0xe63946), -1.5, 1, 2, g);
+  box(1, 2, .8, M(0xe63946),  1.5, 1, 2, g);
+}, false);
+
+/* ---- street lamps ---- */
+for (let i=-40;i<=40;i+=10) {
+  [3.8, -3.8].forEach(s => {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,3.5), M(0x333333));
+    p.position.set(i, 1.75, s); scene.add(p);
+    const b = new THREE.Mesh(new THREE.SphereGeometry(.3), M(0xfff3b0, { emissive:0xffe066 }));
+    b.position.set(i, 3.6, s); scene.add(b);
+  });
+}
+
+/* ---- cars (scenery, no collision) ---- */
+const cars = [];
+[0xe63946,0x457b9d,0xf4a261,0x2a9d8f,0xffffff].forEach((c,i) => {
+  const g = new THREE.Group();
+  box(2.2,.7,1.1, M(c), 0, .5, 0, g);
+  box(1.1,.6,1,  M(0xbfe3f5), -.1, 1.1, 0, g);
+  const horiz = i % 2 === 0;
+  g.userData = { horiz, dir: i%3===0?-1:1, sp: .06 + i*.015, off: horiz ? (i<3?-1.5:1.5) : (i<3?1.5:-1.5) };
+  g.rotation.y = horiz ? (g.userData.dir>0?0:Math.PI) : (g.userData.dir>0?-Math.PI/2:Math.PI/2);
+  g.position.set(horiz ? -40+i*15 : g.userData.off, 0, horiz ? g.userData.off : -40+i*15);
+  scene.add(g); cars.push(g);
+});
+
+/* =====================================================================
+ *  CHARACTER
+ * ===================================================================== */
+const girl = new THREE.Group(); scene.add(girl);
+const skinM = M(0xffd9b8), dressM = M(0xff5fa2), hairM = M(0x5a2d12), shoeM = M(0xffffff), eyeM = M(0x222222);
+function part(geo, mat, x, y, z, p) {
+  const m = new THREE.Mesh(geo, mat); m.position.set(x,y,z); m.castShadow = true; (p||girl).add(m); return m;
+}
+part(new THREE.CylinderGeometry(.22,.5,.9,18), dressM, 0, .95, 0);
+part(new THREE.SphereGeometry(.28,18,14), skinM, 0, 1.65, 0);
+const hair = part(new THREE.SphereGeometry(.31,18,14), hairM, 0, 1.7, -.05); hair.scale.set(1,1,.95);
+part(new THREE.SphereGeometry(.13,10,8), hairM, -.36, 1.55, -.02);
+part(new THREE.SphereGeometry(.13,10,8), hairM,  .36, 1.55, -.02);
+part(new THREE.SphereGeometry(.05,8,6), eyeM, -.1, 1.65, .26);
+part(new THREE.SphereGeometry(.05,8,6), eyeM,  .1, 1.65, .26);
+part(new THREE.SphereGeometry(.12,10,8), dressM, 0, 1.95, -.05).scale.set(1.6,.7,1);
+
+function limb(x, y, len, r, mat, foot) {
+  const g = new THREE.Group(); g.position.set(x,y,0); girl.add(g);
+  part(new THREE.CylinderGeometry(r,r,len,8), mat, 0, -len/2, 0, g);
+  if (foot) part(new THREE.BoxGeometry(.2,.1,.3), shoeM, 0, -len, .05, g);
+  return g;
+}
+const legL = limb(-.13, .5, .5, .07, skinM, true), legR = limb(.13, .5, .5, .07, skinM, true);
+const armL = limb(-.34, 1.3, .5, .06, skinM), armR = limb(.34, 1.3, .5, .06, skinM);
+girl.position.set(0, 0, 10);
+
+/* colliders */
+const colliders = [
+  [-22,-22,3.2,3.2],[-9,-22,4.2,3.2],[9,-22,5.2,3.7],[22,-22,5.4,5.4],
+  [-22,22,6.2,3.5],[-8,22,6.2,4.7],[8,22,2.7,2.7],[22,22,4.7,4.7],
+  [-36,-3,3.2,2.2],[-36,2,4.5,.5],[36,-3,4.6,3.1],
+  [-36,22,4.2,3.2],[36,22,3.2,2.7],[-36,-22,3,2],[36,-22,4.2,4.2]
+];
+function collide(p, r) {
+  colliders.forEach(c => {
+    const cx = Math.max(c[0]-c[2], Math.min(p.x, c[0]+c[2]));
+    const cz = Math.max(c[1]-c[3], Math.min(p.z, c[1]+c[3]));
+    const dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz);
+    if (d < r) {
+      if (d > 0.0001) { p.x = cx + dx/d*r; p.z = cz + dz/d*r; }
+      else {
+        const l = p.x-(c[0]-c[2]), rr = (c[0]+c[2])-p.x, t = p.z-(c[1]-c[3]), b = (c[1]+c[3])-p.z;
+        const m = Math.min(l, rr, t, b);
+        if (m===l) p.x = c[0]-c[2]-r; else if (m===rr) p.x = c[0]+c[2]+r;
+        else if (m===t) p.z = c[1]-c[3]-r; else p.z = c[1]+c[3]+r;
+      }
+    }
+  });
+}
+
+/* =====================================================================
+ *  CONTROLS (joystick + jump + keyboard)
+ * ===================================================================== */
+let jx=0, jy=0, wantJump=false; const keys = {};
+const joy = document.getElementById('joy'), knob = document.getElementById('knob');
+let joyId = null;
+function joyMove(e) {
+  const r = joy.getBoundingClientRect();
+  let dx = e.clientX - (r.left + 65), dy = e.clientY - (r.top + 65);
+  const l = Math.hypot(dx, dy), m = 55;
+  if (l > m) { dx *= m/l; dy *= m/l; }
+  jx = dx/m; jy = -dy/m;
+  knob.style.transform = `translate(${dx}px, ${dy}px)`;
+}
+joy.addEventListener('pointerdown', e => { joyId = e.pointerId; joy.setPointerCapture(e.pointerId); joyMove(e); e.stopPropagation(); });
+joy.addEventListener('pointermove', e => { if (e.pointerId === joyId) joyMove(e); });
+const joyEnd = e => { if (e.pointerId === joyId) { joyId = null; jx = jy = 0; knob.style.transform = ''; } };
+joy.addEventListener('pointerup', joyEnd);
+joy.addEventListener('pointercancel', joyEnd);
+
+document.getElementById('jump').addEventListener('pointerdown', e => { wantJump = true; e.stopPropagation(); });
+addEventListener('keydown', e => { keys[e.code] = true; if (e.code === 'Space') { wantJump = true; e.preventDefault(); } });
+addEventListener('keyup',   e => { keys[e.code] = false; });
+
+/* movement update */
+let vy = 0, onGround = true, walkT = 0;
+const clock = new THREE.Clock();
+let playing = false;
+
+function updateGirl(dt) {
+  if (!playing) return;
+  let ix = jx + ((keys.KeyD||keys.ArrowRight)?1:0) - ((keys.KeyA||keys.ArrowLeft)?1:0);
+  let iy = jy + ((keys.KeyW||keys.ArrowUp)?1:0)   - ((keys.KeyS||keys.ArrowDown)?1:0);
+  const mag = Math.min(1, Math.hypot(ix, iy));
+  if (mag > .05) {
+    const fx = -Math.sin(theta), fz = -Math.cos(theta);
+    let mx = fx*iy + (-fz)*ix, mz = fz*iy + fx*ix;
+    const l = Math.hypot(mx, mz); mx/=l; mz/=l;
+    const sp = 6 * mag;
+    girl.position.x += mx*sp*dt;
+    girl.position.z += mz*sp*dt;
+    let a = Math.atan2(mx, mz), d = a - girl.rotation.y;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    girl.rotation.y += d * Math.min(1, dt*14);
+    walkT += dt*sp*1.6;
+  }
+  if (wantJump && onGround) { vy = 9; onGround = false; }
+  wantJump = false;
+  vy -= 24*dt; girl.position.y += vy*dt;
+  if (girl.position.y <= 0) { girl.position.y = 0; vy = 0; onGround = true; }
+  collide(girl.position, .55);
+  girl.position.x = Math.max(-48, Math.min(48, girl.position.x));
+  girl.position.z = Math.max(-48, Math.min(48, girl.position.z));
+  if (!onGround) { legL.rotation.x = -.6; legR.rotation.x = .5; armL.rotation.x = -2.4; armR.rotation.x = -2.4; }
+  else if (mag > .05) { const s = Math.sin(walkT)*.8; legL.rotation.x = s; legR.rotation.x = -s; armL.rotation.x = -s; armR.rotation.x = s; }
+  else { legL.rotation.x *= .8; legR.rotation.x *= .8; armL.rotation.x *= .8; armR.rotation.x *= .8; }
+  tgt.lerp(new THREE.Vector3(girl.position.x, girl.position.y*.5 + 1.3, girl.position.z), Math.min(1, dt*8));
+}
+
+/* =====================================================================
+ *  CAMERA ORBIT
+ * ===================================================================== */
+let theta = .8, phi = 1.1, dist = 16;
+const tgt = new THREE.Vector3(0, 3, 0);
+function updCamera() {
+  phi = Math.max(.2, Math.min(1.45, phi));
+  dist = Math.max(7, Math.min(70, dist));
+  camera.position.set(
+    tgt.x + dist*Math.sin(phi)*Math.sin(theta),
+    tgt.y + dist*Math.cos(phi),
+    tgt.z + dist*Math.sin(phi)*Math.cos(theta)
+  );
+  camera.lookAt(tgt);
+}
+const pts = new Map(); let moved = 0, pd = 0;
+const el = renderer.domElement;
+el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x:e.clientX, y:e.clientY }); moved = 0; pd = 0; });
+el.addEventListener('pointermove', e => {
+  if (!pts.has(e.pointerId)) return;
+  const p = pts.get(e.pointerId);
+  if (pts.size === 1 && playing) {
+    theta -= (e.clientX-p.x) * .007;
+    phi   -= (e.clientY-p.y) * .007;
+    moved += Math.abs(e.clientX-p.x) + Math.abs(e.clientY-p.y);
+  }
+  p.x = e.clientX; p.y = e.clientY;
+  if (pts.size === 2) {
+    const [a,b] = [...pts.values()];
+    const d = Math.hypot(a.x-b.x, a.y-b.y);
+    if (pd) dist -= (d - pd) * .15;
+    pd = d; moved = 99;
+  }
+});
+el.addEventListener('pointerup', e => pts.delete(e.pointerId));
+el.addEventListener('pointercancel', e => pts.delete(e.pointerId));
+el.addEventListener('wheel', e => { dist += e.deltaY * .05; e.preventDefault(); }, { passive:false });
+
+/* =====================================================================
+ *  PROXIMITY INTERACTION
+ * ===================================================================== */
+const playPrompt = document.getElementById('play-prompt');
+let nearestBuilding = null;
+
+function updateProximity() {
+  if (!playing) { hidePlayPrompt(); return; }
+  let best = null, bestDist = Infinity;
+  buildings.forEach(b => {
+    if (!b.userData.interactive) return;
+    const d = Math.hypot(girl.position.x - b.position.x, girl.position.z - b.position.z);
+    if (d < bestDist && d < 8) { bestDist = d; best = b; }
+  });
+  if (best !== nearestBuilding) {
+    nearestBuilding = best;
+    if (best) {
+      playPrompt.textContent = '🎮 العب: ' + best.userData.name;
+      playPrompt.classList.add('show');
+      Audio.speak(best.userData.name);
+    } else {
+      hidePlayPrompt();
+    }
+  }
+}
+function hidePlayPrompt() { playPrompt.classList.remove('show'); nearestBuilding = null; }
+
+playPrompt.addEventListener('click', () => {
+  if (!nearestBuilding) return;
+  Audio.click();
+  openBuildingModal(nearestBuilding.userData);
+});
+
+/* =====================================================================
+ *  UI: MENU / MODALS / SCREENS
+ * ===================================================================== */
+const Screens = {
+  show(name) {
+    document.getElementById('main-menu').classList.toggle('hidden', name !== 'menu');
+    document.body.classList.toggle('playing', name === 'game');
+    playing = (name === 'game');
+    if (name === 'game') { tgt.set(girl.position.x, 1.3, girl.position.z); }
+  }
+};
+
+function showModal(html) {
+  document.getElementById('modal-content').innerHTML = html;
+  document.getElementById('modal-layer').classList.add('show');
+}
+function closeModal() {
+  document.getElementById('modal-layer').classList.remove('show');
+}
+window.closeModal = closeModal;
+
+function openBuildingModal(data) {
+  showModal(`
+    <h2>${data.emoji || '🏛️'} ${data.name}</h2>
+    <p style="text-align:center;font-size:17px;line-height:1.8">
+      مرحباً بك في <b>${data.name}</b>!<br>
+      ستُضاف المراحل التعليمية لهذا المبنى في التحديث القادم.
+    </p>
+    <div style="text-align:center;margin:16px 0;font-size:64px">${data.emoji || '🏛️'}</div>
+    <button class="modal-close" onclick="closeModal()">رجوع للمدينة</button>
+  `);
+  Audio.speak('مرحباً بك في ' + data.name);
+}
+
+function openLevelsModal() {
+  const rows = buildings.filter(b => b.userData.interactive).map(b => {
+    const p = Progress.getBuildingPercent(b.userData.id);
+    return `
+      <div class="building-row">
+        <div class="building-icon">${b.userData.emoji}</div>
+        <div class="building-info">
+          <div class="building-name">${b.userData.name}</div>
+          <div class="progress-bar"><div class="progress-fill" style="width:${p}%"></div></div>
+        </div>
+        <div class="building-percent">${p}%</div>
+      </div>`;
+  }).join('');
+  showModal(`
+    <h2>🗺️ المراحل</h2>
+    <p style="text-align:center;font-size:15px;color:#888">كل مبنى يحتوي على 3 مراحل تعليمية</p>
+    <div style="margin-top:12px">${rows}</div>
+    <button class="modal-close" onclick="closeModal()">رجوع</button>
+  `);
+}
+
+function openPuzzlesModal() {
+  const types = [
+    { icon:'🎯', name:'الاختيار من متعدد', sub:'اختر الإجابة الصحيحة' },
+    { icon:'🧩', name:'تركيب الصور',      sub:'ركّب القطع معاً' },
+    { icon:'🔗', name:'المطابقة',         sub:'طابق العناصر المتشابهة' },
+    { icon:'🃏', name:'الذاكرة',           sub:'اقلب البطاقات وطابقها' },
+    { icon:'📊', name:'الترتيب',           sub:'رتّب حسب الحجم أو الرقم' },
+    { icon:'🗂️', name:'التصنيف',           sub:'صنّف الأشياء في مكانها' }
+  ];
+  showModal(`
+    <h2>🧩 أنواع الألغاز</h2>
+    <p style="text-align:center;font-size:15px;color:#888">ستُضاف جميع هذه الأنواع في التحديث القادم</p>
+    <div class="puzzle-grid">
+      ${types.map(t => `
+        <div class="puzzle-card">
+          <span class="icon">${t.icon}</span>
+          <div class="name">${t.name}</div>
+          <div class="sub">${t.sub}</div>
+        </div>
+      `).join('')}
+    </div>
+    <button class="modal-close" onclick="closeModal()">رجوع</button>
+  `);
+}
+
+function openShopModal() {
+  showModal(`
+    <h2>🛒 المتجر</h2>
+    <p style="text-align:center;font-size:15px;color:#888">متجرك المفضل قادم قريباً</p>
+    <div style="text-align:center;margin:20px 0">
+      <div style="font-size:56px">🛍️</div>
+      <p style="font-size:17px">ستتمكن من شراء ملابس وألوان وشخصيات جديدة باستخدام نجومك.</p>
+      <p style="font-size:22px;font-weight:900;color:#fb8500;margin-top:16px">
+        نجومك الحالية: ⭐ ${Progress.getStars()}
+      </p>
+    </div>
+    <button class="modal-close" onclick="closeModal()">رجوع</button>
+  `);
+}
+
+function openAchievementsModal() {
+  const totalBuildings = buildings.filter(b => b.userData.interactive).length;
+  const completedBuildings = buildings
+    .filter(b => b.userData.interactive && Progress.getBuildingPercent(b.userData.id) === 100).length;
+  const totalStars = Progress.getStars();
+  showModal(`
+    <h2>🏆 إنجازاتي</h2>
+    <div style="text-align:center;padding:20px 0">
+      <div style="font-size:56px">⭐</div>
+      <p style="font-size:20px;font-weight:900;color:#fb8500;margin:8px 0">${totalStars} نجمة</p>
+    </div>
+    <div class="building-row">
+      <div class="building-icon">🏛️</div>
+      <div class="building-info"><div class="building-name">المباني المكتملة</div></div>
+      <div class="building-percent">${completedBuildings}/${totalBuildings}</div>
+    </div>
+    <div class="building-row">
+      <div class="building-icon">🎯</div>
+      <div class="building-info"><div class="building-name">إجمالي النجوم</div></div>
+      <div class="building-percent">${totalStars}</div>
+    </div>
+    <button class="modal-close" onclick="closeModal()">رجوع</button>
+  `);
+}
+
+function openSettingsModal() {
+  const on = Save.data.settings.sound;
+  showModal(`
+    <h2>⚙️ الإعدادات</h2>
+    <div class="setting-row">
+      <label>🔊 الصوت والأصوات</label>
+      <button class="switch ${on?'on':''}" id="sw-sound"></button>
+    </div>
+    <div class="setting-row">
+      <label>🗑️ إعادة تعيين التقدم</label>
+      <button class="danger-btn" id="btn-reset">مسح</button>
+    </div>
+    <button class="modal-close" onclick="closeModal()">رجوع</button>
+  `);
+  document.getElementById('sw-sound').onclick = () => { Audio.toggle(); openSettingsModal(); };
+  document.getElementById('btn-reset').onclick = () => {
+    if (confirm('هل أنت متأكد من إعادة تعيين كل التقدم؟')) {
+      Progress.reset();
+      updateStarsHUD();
+      closeModal();
+      Audio.click();
+    }
+  };
+}
+
+/* =====================================================================
+ *  MINIMAP
+ * ===================================================================== */
+const mmc = document.getElementById('mm').getContext('2d');
+function drawMini() {
+  const c = mmc, s = 3.2, px = girl.position.x, pz = girl.position.z;
+  const co = Math.cos(theta)*s, si = Math.sin(theta)*s;
+  c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,248,248);
+  c.setTransform(co,si,-si,co,124,124);
+  c.fillStyle = '#355f3d'; c.fillRect(-60-px, -60-pz, 120, 120);
+  c.fillStyle = '#3c4148'; c.fillRect(-50-px, -3.5-pz, 100, 7); c.fillRect(-3.5-px, -50-pz, 7, 100);
+  c.fillStyle = '#d8d8d8';
+  colliders.forEach(b => c.fillRect(b[0]-b[2]-px, b[1]-b[3]-pz, b[2]*2, b[3]*2));
+  c.fillStyle = '#ffd60a';
+  buildings.forEach(b => {
+    if (!b.userData.interactive) return;
+    c.beginPath(); c.arc(b.position.x-px, b.position.z-pz, 3, 0, 6.283); c.fill();
+  });
+  c.fillStyle = '#ff5a4d';
+  cars.forEach(k => {
+    c.beginPath(); c.arc(k.position.x-px, k.position.z-pz, 1.5, 0, 6.283); c.fill();
+  });
+  c.setTransform(1,0,0,1,124,124);
+  c.rotate(Math.PI - (girl.rotation.y - theta));
+  c.fillStyle = '#ffe14d'; c.strokeStyle = '#000'; c.lineWidth = 2;
+  c.beginPath(); c.moveTo(0,-13); c.lineTo(9,10); c.lineTo(0,5); c.lineTo(-9,10); c.closePath();
+  c.fill(); c.stroke();
+  c.setTransform(1,0,0,1,0,0);
+}
+
+/* =====================================================================
+ *  STARS HUD SYNC
+ * ===================================================================== */
+function updateStarsHUD() {
+  document.getElementById('hud-stars').textContent = Progress.getStars();
+}
+EventBus.on('stars:changed', updateStarsHUD);
+
+/* =====================================================================
+ *  MAIN LOOP
+ * ===================================================================== */
+(function loop() {
+  requestAnimationFrame(loop);
+  const rdt = Math.min(clock.getDelta(), .05);
+  const dt = playing ? rdt : 0;
+
+  // camera intro / orbit in menu
+  if (!playing) theta += rdt * .12;
+
+  // cars move (scenery)
+  cars.forEach(c => {
+    if (!c.visible) return;
+    const u = c.userData, k = u.horiz ? 'x' : 'z';
+    c.position[k] += u.dir * u.sp;
+    if (Math.abs(c.position[k]) > 48) c.position[k] = -u.dir * 48;
+  });
+
+  updateGirl(dt);
+  updateProximity();
+  if (playing) drawMini();
+  updCamera();
+  renderer.render(scene, camera);
+})();
+
+/* =====================================================================
+ *  BOOT
+ * ===================================================================== */
+Save.init();
+updateSoundButtons();
+updateStarsHUD();
+Screens.show('menu');
+
+/* -------- menu buttons -------- */
+document.getElementById('btn-play').onclick      = () => { Audio.click(); Screens.show('game'); };
+document.getElementById('btn-levels').onclick    = () => { Audio.click(); openLevelsModal(); };
+document.getElementById('btn-puzzles').onclick   = () => { Audio.click(); openPuzzlesModal(); };
+document.getElementById('btn-shop').onclick      = () => { Audio.click(); openShopModal(); };
+document.getElementById('btn-achievements').onclick = () => { Audio.click(); openAchievementsModal(); };
+document.getElementById('btn-settings').onclick  = () => { Audio.click(); openSettingsModal(); };
+document.getElementById('btn-sound').onclick     = () => { Audio.toggle(); };
+document.getElementById('btn-sound-hud').onclick = () => { Audio.toggle(); };
+document.getElementById('btn-back').onclick      = () => { Audio.click(); Screens.show('menu'); };
+
+/* modal close on backdrop click */
+document.getElementById('modal-layer').addEventListener('click', e => {
+  if (e.target.id === 'modal-layer') closeModal();
+});
+
+/* resize */
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
 </html>
